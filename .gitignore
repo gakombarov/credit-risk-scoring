@@ -1,0 +1,16 @@
+.idea/
+.directory
+.ipynb_checkpoints/
+
+.venv/
+venv/
+__pycache__/
+
+catboost_info/
+
+traindata/
+result_df.csv
+*.parquet
+
+description.xlsx
+*.pdf
