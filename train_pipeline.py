@@ -32,7 +32,6 @@ class CreditFeatureAggregator(BaseEstimator, TransformerMixin):
             else:
                 self.agg_dict_[col] = ['min', 'max', 'mean', 'std']
 
-        # Вычисляем ожидаемый итоговый список колонок для проверки схемы
         dummy_agg = []
         for col, funcs in self.agg_dict_.items():
             for func in funcs:
@@ -46,7 +45,6 @@ class CreditFeatureAggregator(BaseEstimator, TransformerMixin):
     def transform(self, X):
         check_is_fitted(self, attributes=['feature_cols_', 'agg_dict_', 'expected_columns_'])
 
-        # Минимизируем копирование: агрегируем напрямую
         df_agg = X.groupby('id', as_index=True).agg(self.agg_dict_)
         df_agg.columns = [f"{col}_{func}" for col, func in df_agg.columns]
 
@@ -55,7 +53,6 @@ class CreditFeatureAggregator(BaseEstimator, TransformerMixin):
         if 'is_zero_loans_5_sum' in df_agg.columns and 'rn_count' in df_agg.columns:
             df_agg['clean_loans_ratio'] = df_agg['is_zero_loans_5_sum'] / (df_agg['rn_count'] + 1e-5)
 
-        # Гарантируем строгий порядок и наличие всех колонок, обученных в fit
         df_agg = df_agg.reindex(columns=self.expected_columns_, fill_value=0)
 
         return df_agg
@@ -124,16 +121,13 @@ def run(data_path: str, model_output_path: str, preds_output_path: str):
     else:
         raise ValueError("Unsupported file format. Please provide a .csv or .parquet file.")
 
-    # Извлечение уникальной маски таргета без дублей по ID
     target_map = df[['id', 'flag']].drop_duplicates(subset=['id']).set_index('id')
 
     pipeline = make_pipeline()
 
     logging.info("Запуск полного цикла подготовки признаков и обучения ансамбля...")
-    # X передается целиком, агрегатор сам отфильтрует ненужное
     X_raw = df.drop(columns=['flag'], errors='ignore')
 
-    # Фитируем пайплайн
     pipeline.fit(X_raw, target_map.loc[X_raw['id'].unique(), 'flag'].values)
 
     logging.info(f"Сохранение обученного пайплайна в {model_output_path}...")
@@ -141,7 +135,6 @@ def run(data_path: str, model_output_path: str, preds_output_path: str):
 
     logging.info("Генерация финальных предсказаний...")
 
-    # Чтобы избежать рассогласования индексов, извлекаем трансформированный df с ID в индексе
     X_agg = pipeline.named_steps['aggregator'].transform(X_raw)
     probs = pipeline.named_steps['ensemble'].predict_proba(X_agg)[:, 1]
 
